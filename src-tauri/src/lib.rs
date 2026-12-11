@@ -292,7 +292,9 @@ async fn check_updates(apps: Vec<AppEntry>) -> Result<Vec<PendingUpdate>, String
 async fn install_app(app: AppHandle, entry: AppEntry) -> Result<(), String> {
     let s = load_settings();
     let client = http_client(s.timeout_seconds)?;
+    let _ = app.emit("install-stage", serde_json::json!({ "id": entry.id, "stage": "resolve" }));
     let entry = resolve_entry(&client, &entry).await?;
+    let _ = app.emit("install-stage", serde_json::json!({ "id": entry.id, "stage": "resolved", "version": entry.version }));
     let kind = entry.kind.to_lowercase();
     let app_dir = install_root().join(sanitize(&entry.id));
     let cache_dir = data_dir().join("cache");
@@ -303,8 +305,10 @@ async fn install_app(app: AppHandle, entry: AppEntry) -> Result<(), String> {
         "{}-{}-{}", sanitize(&entry.id), safe_file_name(&entry.version), file_name_from_url(&entry.url)));
 
     // download with progress events
+    let _ = app.emit("install-stage", serde_json::json!({ "id": entry.id, "stage": "download" }));
     let resp = client.get(&entry.url).send().await
         .map_err(|e| format!("download: {e}"))?;
+    let _ = app.emit("install-stage", serde_json::json!({ "id": entry.id, "stage": "headers", "status": resp.status().as_u16() }));
     if !resp.status().is_success() {
         return Err(format!("download: HTTP {}", resp.status()));
     }

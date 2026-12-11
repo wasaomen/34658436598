@@ -284,7 +284,9 @@ async function install(app) {
   setStatus(`${app.name} をダウンロードしています…`);
   renderCurrent();
 
-  const unlisten = await listen("dl-progress", (event) => {
+  let unlisten = async () => {};
+  try {
+    unlisten = await listen("dl-progress", (event) => {
     const p = event.payload;
     if (p.id !== app.id) return;
     if (p.stage === "install") {
@@ -304,7 +306,8 @@ async function install(app) {
       const mb = (p.received / 1048576).toFixed(1);
       setStatus(`${app.name} をダウンロードしています… ${mb} MB`);
     }
-  });
+    });
+  } catch {}
 
   try {
     await invoke("install_app", { entry: app });
