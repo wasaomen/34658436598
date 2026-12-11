@@ -175,14 +175,17 @@ async fn load_catalog() -> Result<Vec<AppEntry>, String> {
             .send().await.map_err(|e| format!("catalog fetch: {e}"))?
             .text().await.map_err(|e| e.to_string())?
     } else {
-        // local apps.json: beside exe, else project root (dev)
+        // local apps.json: beside exe (override), else project root (dev),
+        // else the catalog embedded at build time (installed builds)
+        const EMBEDDED: &str = include_str!("../../apps.json");
         let candidates = [
             exe_dir().join("apps.json"),
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../apps.json"),
         ];
-        let path = candidates.iter().find(|p| p.exists())
-            .ok_or_else(|| "apps.json not found next to exe".to_string())?;
-        tokio::fs::read_to_string(path).await.map_err(|e| e.to_string())?
+        match candidates.iter().find(|p| p.exists()) {
+            Some(path) => tokio::fs::read_to_string(path).await.map_err(|e| e.to_string())?,
+            None => EMBEDDED.to_string(),
+        }
     };
 
     let json = json.trim_start().to_string();
