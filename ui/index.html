@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReLauncher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo"><img src="logo.png" alt=""></div>
+        <span>ReLauncher</span>
+      </div>
+
+      <nav class="primary-nav">
+        <button class="nav-item active" data-view="home">
+          <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M9.5 20v-6h5v6"/></svg>
+          <span>ホーム</span>
+        </button>
+        <button class="nav-item" data-view="apps">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>すべてのアプリ</span>
+        </button>
+        <button class="nav-item" data-view="installed">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span>インストール済み</span>
+        </button>
+        <button class="nav-item" data-view="updates">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          <span>アップデート</span>
+          <span class="nav-badge" id="update-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+      <nav class="utility-nav">
+        <button class="nav-item" data-action="refresh">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          <span>カタログ更新</span>
+        </button>
+        <button class="nav-item" data-action="settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V20h-2.6v-.1A1.7 1.7 0 0 0 11.4 18.4a1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.5 14H6v-2.6h.5A1.7 1.7 0 0 0 8 10.4a1.7 1.7 0 0 0-.3-1.9l-.1-.1L9.4 6.6l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.4 5V4.8H15V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21V14h-.1A1.7 1.7 0 0 0 19.4 15Z"/></svg>
+          <span>設定</span>
+        </button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" aria-label="メニュー">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <h1 id="page-title">ホーム</h1>
+        <div class="topbar-actions">
+          <label class="search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+            <input id="search" type="search" placeholder="アプリを検索" autocomplete="off">
+            <kbd>Ctrl K</kbd>
+          </label>
+          <button class="icon-button" id="notifications" aria-label="通知">
+            <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+            <span class="notification-dot"></span>
+          </button>
+          <button class="profile-button" aria-label="プロフィール">R</button>
+          <div class="notif-panel" id="notif-panel" hidden>
+            <div class="notif-header">通知</div>
+            <div id="notif-list"></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content" id="content">
+        <section id="home-view"></section>
+        <section id="catalog-view" hidden></section>
+      </div>
+
+      <footer class="statusbar">
+        <span class="status-dot"></span>
+        <span id="status">カタログを読み込み中…</span>
+        <div class="status-progress" id="status-progress"><div id="progress"></div></div>
+      </footer>
+    </main>
+  </div>
+
+  <aside class="detail-panel" id="detail-panel" aria-hidden="true">
+    <button class="detail-close" id="detail-close" aria-label="閉じる">×</button>
+    <div id="detail-content"></div>
+  </aside>
+
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true">
+      <header>
+        <div>
+          <h2>設定</h2>
+          <p>ランチャーの動作と表示を管理します</p>
+        </div>
+        <button class="modal-close" data-close-settings>×</button>
+      </header>
+      <div class="settings-list">
+        <label class="setting-row">
+          <span><strong>起動時に更新を確認</strong><small>カタログの更新を自動的に確認します</small></span>
+          <input type="checkbox" id="auto-update" checked>
+        </label>
+        <label class="setting-row">
+          <span><strong>デスクトップ通知</strong><small>インストール完了などを通知します</small></span>
+          <input type="checkbox" id="notifications-setting" checked>
+        </label>
+      </div>
+      <footer>
+        <button class="button secondary" data-close-settings>キャンセル</button>
+        <button class="button primary" id="save-settings">保存</button>
+      </footer>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

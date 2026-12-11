@@ -1,0 +1,17 @@
+{
+  "apps": [
+    {
+      "id": "zero-farst",
+      "name": "Zero",
+      "version": "0.0.0",
+      "description": "FPSブーストソフト",
+      "category": "Tools",
+      "url": "https://github.com/wasaomen/FARST/releases/latest/download/latest.json",
+      "type": "exe",
+      "args": "/S",
+      "icon": "zero.png",
+      "latestJsonUrl": "https://github.com/wasaomen/FARST/releases/latest/download/latest.json",
+      "exePath": "%LOCALAPPDATA%\\Zero\\Zero.exe"
+    }
+  ]
+}
