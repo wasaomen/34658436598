@@ -49,7 +49,8 @@ const state = {
   busy: false,
   busyId: null,
   selectedId: null,
-  updates: {}
+  updates: {},
+  favorites: new Set(JSON.parse(localStorage.getItem("relauncher-favorites") || "[]"))
 };
 
 const $ = (id) => document.getElementById(id);
@@ -111,14 +112,29 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+function isFavorite(app) {
+  return state.favorites.has(app.id);
+}
+
+function toggleFavorite(app) {
+  if (state.favorites.has(app.id)) state.favorites.delete(app.id);
+  else state.favorites.add(app.id);
+  localStorage.setItem("relauncher-favorites", JSON.stringify([...state.favorites]));
+  renderCurrent();
+}
+
 function appCard(app) {
   const initial = (app.name.match(/[a-z0-9]/i) || ["R"])[0].toUpperCase();
   const icon = app.icon
     ? `<div class="app-icon"><img src="${escapeHtml(app.icon)}" alt=""></div>`
     : `<div class="app-icon" style="background:${iconColor(app.id)}">${escapeHtml(initial)}</div>`;
   const installed = appStatus(app) !== "none";
+  const fav = isFavorite(app);
   return `
     <article class="app-card" data-id="${escapeHtml(app.id)}">
+      <button class="card-fav ${fav ? "on" : ""}" aria-label="お気に入り" title="お気に入り">
+        <svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.6l5.9-.8Z"/></svg>
+      </button>
       <button class="card-menu" aria-label="詳細">•••</button>
       ${icon}
       <div class="app-name">${escapeHtml(app.name)}</div>
@@ -136,6 +152,7 @@ function filteredApps() {
     const matchesView =
       state.view === "installed" ? status !== "none"
       : state.view === "updates" ? status === "update"
+      : state.view === "favorites" ? state.favorites.has(app.id)
       : true;
     const matchesQuery = !query ||
       app.name.toLowerCase().includes(query) ||
@@ -145,9 +162,31 @@ function filteredApps() {
   });
 }
 
+function heroIcon(app, cls) {
+  if (app.icon) {
+    return `<div class="${cls}"><img src="${escapeHtml(app.icon)}" alt=""></div>`;
+  }
+  const initial = (app.name.match(/[a-z0-9]/i) || ["R"])[0].toUpperCase();
+  return `<div class="${cls}" style="background:${iconColor(app.id)}">${escapeHtml(initial)}</div>`;
+}
+
 function renderHome() {
-  const recent = [...state.apps].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 4);
-  homeView.innerHTML = `
+  const featured = state.apps.find((app) => appStatus(app) !== "none") || state.apps[0];
+  const recent = state.apps.slice(0, 4);
+
+  const heroHtml = featured ? `
+    <section class="hero">
+      <div class="hero-app">
+        ${heroIcon(featured, "hero-icon")}
+        <div class="hero-copy">
+          <div class="hero-eyebrow">${appStatus(featured) === "installed" ? "インストール済み" : appStatus(featured) === "update" ? "アップデートあり" : "アプリ"}</div>
+          <h2>${escapeHtml(featured.name)}</h2>
+          <p>${escapeHtml(featured.description || "")}</p>
+          <div class="hero-meta">${escapeHtml(featured.category || "General")} · v${escapeHtml(effectiveVersion(featured))}</div>
+          <button class="button primary" id="hero-action" ${state.busy ? "disabled" : ""}>${actionLabel(featured)}</button>
+        </div>
+      </div>
+    </section>` : `
     <section class="hero">
       <div class="hero-copy">
         <div class="hero-eyebrow">ReLauncher Creative Hub</div>
@@ -155,17 +194,22 @@ function renderHome() {
         <p>インストール済みアプリの管理、アップデート、素早い起動をひとつの場所で。</p>
         <button class="button primary" id="browse-apps">アプリを探す</button>
       </div>
-    </section>
+    </section>`;
+
+  homeView.innerHTML = `
+    ${heroHtml}
     <section>
       <div class="section-heading">
-        <h2>おすすめ</h2>
+        <h2>すべてのアプリ</h2>
         <button data-go-apps>すべて表示</button>
       </div>
-      <div class="app-grid">${recent.map(appCard).join("")}</div>
+      <div class="app-grid">${recent.length ? recent.map(appCard).join("") : '<div class="app-meta">アプリがありません。</div>'}</div>
     </section>
   `;
-  $("browse-apps").onclick = () => navigate("apps");
-  homeView.querySelector("[data-go-apps]").onclick = () => navigate("apps");
+  const heroBtn = $("hero-action") || $("browse-apps");
+  if (heroBtn) heroBtn.onclick = () => featured ? onAction(featured) : navigate("apps");
+  const goApps = homeView.querySelector("[data-go-apps]");
+  if (goApps) goApps.onclick = () => navigate("apps");
   bindCards(homeView);
 }
 
@@ -194,7 +238,11 @@ function bindCards(root) {
   root.querySelectorAll(".app-card").forEach((card) => {
     const app = state.apps.find((item) => item.id === card.dataset.id);
     card.onclick = (event) => {
-      if (!event.target.closest(".card-action")) openDetail(app);
+      if (!event.target.closest(".card-action") && !event.target.closest(".card-fav")) openDetail(app);
+    };
+    card.querySelector(".card-fav").onclick = (event) => {
+      event.stopPropagation();
+      toggleFavorite(app);
     };
     card.querySelector(".card-menu").onclick = (event) => {
       event.stopPropagation();
@@ -212,7 +260,7 @@ function navigate(view) {
   document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
     item.classList.toggle("active", item.dataset.view === view);
   });
-  const titles = { home: "ホーム", apps: "すべてのアプリ", installed: "インストール済み", updates: "アップデート" };
+  const titles = { home: "ホーム", apps: "すべてのアプリ", favorites: "お気に入り", installed: "インストール済み", updates: "アップデート" };
   $("page-title").textContent = titles[view];
   homeView.hidden = view !== "home";
   catalogView.hidden = view === "home";
@@ -234,6 +282,7 @@ function openDetail(app) {
     <p class="detail-description">${escapeHtml(app.description || "このアプリの説明はまだ登録されていません。")}</p>
     <div class="detail-actions">
       <button class="button ${status === "none" ? "primary" : "secondary"}" id="detail-main">${actionLabel(app)}</button>
+      <button class="button secondary" id="detail-fav">${isFavorite(app) ? "★ お気に入り" : "☆ お気に入り"}</button>
       ${status !== "none" ? '<button class="button secondary" id="detail-folder">保存先</button><button class="button secondary" id="detail-uninstall">アンインストール</button>' : ""}
     </div>
     <div class="detail-info">
@@ -245,6 +294,7 @@ function openDetail(app) {
   $("detail-panel").classList.add("open");
   $("detail-panel").setAttribute("aria-hidden", "false");
   $("detail-main").onclick = () => onAction(app);
+  $("detail-fav").onclick = () => toggleFavorite(app);
   if ($("detail-folder")) $("detail-folder").onclick = () => openFolder(app);
   if ($("detail-uninstall")) {
     const btn = $("detail-uninstall");
